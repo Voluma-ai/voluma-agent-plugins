@@ -104,7 +104,7 @@ Each app reads its own manifest and server config; all of them share `skills/`:
 | Codex and ChatGPT | `plugin.json` (Codex also reads the Claude marketplace file) | `mcp.json` |
 | Antigravity | `.antigravity-plugin/plugin.json` | `mcp_config.json` |
 
-Keep the name, version and description the same in all three manifests. `agy plugin validate --strict .` checks the Antigravity files; it warns about the files of the other apps, which is expected.
+Keep the name, version and description the same in all three manifests. Raise the version for every change people should get: apps only offer an update when the version number changes. `agy plugin validate --strict .` checks the Antigravity files; it warns about the files of the other apps, which is expected.
 
 ## Licence
 
