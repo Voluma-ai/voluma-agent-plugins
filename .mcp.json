@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "voluma": {
+      "type": "http",
+      "url": "https://api.voluma.ai/mcp"
+    }
+  }
+}
