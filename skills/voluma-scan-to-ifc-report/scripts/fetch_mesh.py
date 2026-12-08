@@ -12,7 +12,7 @@ Exit codes: 0 ok, 2 the index has no collision mesh, 3 a download failed or a ti
 import hashlib, json, os, sys, urllib.error, urllib.parse, urllib.request
 
 TIMEOUT = 60
-HEADERS = {"User-Agent": "voluma-plugin-fetch-mesh/0.1"}
+HEADERS = {"User-Agent": "voluma-agent-plugins-fetch-mesh/0.1"}
 
 
 def get(url):

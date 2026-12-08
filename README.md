@@ -1,6 +1,6 @@
-# Voluma plugin
+# Voluma agent plugins
 
-A plugin for AI assistants that connects the Voluma MCP server and adds Voluma skills. The repository root is the plugin.
+Plugins for AI assistants. The one plugin so far, `voluma`, connects the Voluma MCP server and adds Voluma skills. The repository root is the plugin.
 
 Status: first scaffold, Claude only. Not published anywhere yet.
 
@@ -27,6 +27,13 @@ Load the plugin for one session without installing it:
 
 ```bash
 claude --plugin-dir .
+```
+
+Once the repository is on GitHub as `Voluma-ai/voluma-agent-plugins`, people install it with:
+
+```text
+/plugin marketplace add Voluma-ai/voluma-agent-plugins
+/plugin install voluma@voluma
 ```
 
 Someone who already added a server named `voluma` by hand (`claude mcp add ... voluma ...`) sees the Voluma tools twice. Remove the hand-added one first.
