@@ -3,8 +3,9 @@ Markers: Walk (first person) spawn, '3D floorplan' (orbit, IFC model + opening r
 one label marker per storey (orbit, clip box keeping the storey, room area rulers). Ids negative (new).
 --splat-transform: the scene's scene.properties.splat.transform (get_scene). The mesh is measured in the splat's own
 coordinates, so every position, rotation and scale is moved into scene coordinates with it (rotation about y and
-uniform scale only). When the patch is larger than --max-bytes it is also written as parts (<out>_part1.json, ...):
-send them to patch_scene in order; parents come first."""
+uniform scale only). Upload <out> with request_upload and apply it with patch_scene(patch_url=...). When the patch is
+larger than --max-bytes it is also written as parts (<out>_part1.json, ...) for a patch_scene without patch_url:
+send them in order; parents come first."""
 import json, math, sys
 import argparse
 ap = argparse.ArgumentParser()
@@ -12,12 +13,12 @@ ap.add_argument("ifc_url"); ap.add_argument("--summary", required=True, help="<m
 ap.add_argument("--thumb-prefix", default=None, help="e.g. https://assets.voluma.ai/<client>/<project>/<slug>-thumb- (files <prefix>walk.jpg, 3d.jpg, <storey id lower>.jpg)")
 ap.add_argument("--first-id", type=int, default=-7000001, help="first (negative) marker id; pick one not used in the scene")
 ap.add_argument("--splat-transform", default=None, help='JSON of scene.properties.splat.transform, e.g. {"position":{"x":1,"y":0,"z":2},"rotation":{"x":0,"y":1.27,"z":0},"scale":{"x":1,"y":1,"z":1}}')
-ap.add_argument("--max-bytes", type=int, default=15000, help="split the patch into parts of about this size for patch_scene")
+ap.add_argument("--max-bytes", type=int, default=15000, help="also split the patch into parts of about this size, for a patch_scene without patch_url")
 A = ap.parse_args()
 S = json.load(open(A.spec)); IFC_URL = A.ifc_url; THUMB = A.thumb_prefix
 def thumb(key): return {"thumbnail": {"url": THUMB + key + ".jpg"}} if THUMB else {}
 a = math.radians(S["frame"]["angle_deg"]); C, Sn = math.cos(a), math.sin(a)
-def xz(u, v): return (round(u * C - v * Sn, 4), round(u * Sn + v * C, 4))
+def xz(u, v): return (u * C - v * Sn, u * Sn + v * C)
 # Splat transform: scene = position + Ry(rotation.y) * (scale * splat-local). Other rotations or a non-uniform scale
 # cannot be expressed with the yaw-only marker rotations below, so they stop the script.
 T = json.loads(A.splat_transform) if A.splat_transform else {}
@@ -29,7 +30,8 @@ TS, TY = TSv[0], TR["y"]; TC, TSn = math.cos(TY), math.sin(TY)
 def W(x, y, z):
     """splat-local -> scene coordinates (three.js rotation about +y)."""
     x, y, z = x * TS, y * TS, z * TS
-    return {"x": round(TP["x"] + x * TC + z * TSn, 4), "y": round(TP["y"] + y, 4), "z": round(TP["z"] - x * TSn + z * TC, 4)}
+    # 3 decimals (1 mm): finer than the measurement, and every digit is patch size.
+    return {"x": round(TP["x"] + x * TC + z * TSn, 3), "y": round(TP["y"] + y, 3), "z": round(TP["z"] - x * TSn + z * TC, 3)}
 def P(u, y, v): x, z = xz(u, v); return W(x, y, z)
 def SC(sx, sy, sz): return {"x": round(sx * TS, 3), "y": round(sy * TS, 3), "z": round(sz * TS, 3)}
 ROT = {"x": 0, "y": round(-a + TY, 5), "z": 0}
@@ -50,7 +52,7 @@ def ruler(title, pts, color, parent, trig_parent=None):
     cx = sum(p["x"] for p in pts) / len(pts); cy = sum(p["y"] for p in pts) / len(pts); cz = sum(p["z"] for p in pts) / len(pts)
     return {"id": new_id(), "title": title, "parentId": parent,
             "shape": {"geometry": "ruler", "color": color, "measure": {"points": pts},
-                      "transform": {"position": {"x": round(cx, 4), "y": round(cy, 4), "z": round(cz, 4)}, "rotation": {"x": 0, "y": 0, "z": 0}, "scale": {"x": 1, "y": 1, "z": 1}}},
+                      "transform": {"position": {"x": round(cx, 3), "y": round(cy, 3), "z": round(cz, 3)}}},
             "properties": {"label": {"offset": {"y": 0.09}}, "visibility": {"inMenu": False}, "triggers": trig_to(trig_parent or parent)}}
 M = []
 # Walk spawn: middle of the largest ground-floor room
@@ -128,9 +130,16 @@ patch = {"format": "voluma.scene-patch", "version": 1,
                                   "appearance": {"carousel": {"show": True, "showTitles": True}},
                                   "interaction": {"selection": {"mode": "hideOtherChildren"}, "visitors": {"measure": True}}}},
          "markers": M}
-json.dump(patch, open(A.out, "w"))
+# A new marker without transform.rotation or transform.scale gets 0 and 1 (Studio's scene document fills them), so
+# leave the defaults out: with dozens of rulers they are a large part of the patch.
+for m in M:
+    t = m["shape"]["transform"]
+    if all(t.get("rotation", {}).get(k, 0) == 0 for k in "xyz"): t.pop("rotation", None)
+    if all(t.get("scale", {}).get(k, 1) == 1 for k in "xyz"): t.pop("scale", None)
+json.dump(patch, open(A.out, "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
 print(len(M), "markers; walk", walk, "fp", fp, "model", model)
-# patch_scene calls carry the whole patch as tool input: keep each call small. Parents before their children.
+# Fallback when patch_scene has no patch_url: each call carries the whole patch as tool input, so keep each call
+# small. Parents before their children.
 def size(x): return len(json.dumps(x, separators=(",", ":"), ensure_ascii=False))
 if size(patch) > A.max_bytes:
     order = [m for m in M if "parentId" not in m] + [m for m in M if "parentId" in m]; parts, cur, n = [], [], 0
@@ -141,5 +150,5 @@ if size(patch) > A.max_bytes:
     for i, part in enumerate(parts, 1):
         q = {"format": patch["format"], "version": patch["version"], "markers": part}
         if i == 1: q["scene"] = patch["scene"]
-        open(f"{base}_part{i}.json", "w").write(json.dumps(q, separators=(",", ":"), ensure_ascii=False))
+        open(f"{base}_part{i}.json", "w", encoding="utf-8").write(json.dumps(q, separators=(",", ":"), ensure_ascii=False))
     print(f"also written as {len(parts)} parts: {base}_part1.json ... {base}_part{len(parts)}.json; send them in order")

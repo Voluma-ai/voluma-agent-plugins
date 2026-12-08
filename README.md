@@ -25,7 +25,7 @@ You need a Voluma account. You sign in to Voluma and allow the connection the fi
 /plugin install voluma@voluma
 ```
 
-Then run `/mcp`, choose `voluma` and sign in.
+Then run `/mcp`, choose `plugin:voluma:voluma` and sign in.
 
 ### Claude app (Cowork)
 
@@ -82,7 +82,7 @@ The assistant measures from the scan, so check the result: it tells you how conf
 
 | Problem | What to do |
 |---|---|
-| Voluma tools show up twice | You also added a `voluma` server by hand (`claude mcp add ...`). Remove that one. |
+| Voluma tools show up twice | You also added the Voluma server by hand (a custom connector, or `claude mcp add ...`). Remove that one. |
 | Downloads from `assets.voluma.ai` fail with 403 | The sandbox does not allow that website. Add it as described under [Claude app (Cowork)](#claude-app-cowork). |
 | The upload request gets no answer | Keep the scene open in a visible Studio tab. If Studio has been open for a long time, reload the tab and ask again. |
 | An upload cannot be sent | The upload address is not allowed in the sandbox. Allow it, or drop the files on the project's Files tab yourself when the assistant asks. |
