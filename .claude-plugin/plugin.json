@@ -5,5 +5,6 @@
   "description": "Work with your Voluma 3D scenes: connects the Voluma MCP server and adds skills such as turning an LCC2 scan into an IFC model, a presentation and a report.",
   "author": {
     "name": "Voluma"
-  }
+  },
+  "license": "Apache-2.0"
 }

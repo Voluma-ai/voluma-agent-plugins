@@ -14,7 +14,7 @@ The user reviews and saves the Studio changes; never say they are saved. Always 
 ## What this needs
 - The Voluma MCP server (this plugin connects it as `voluma`): `list_scenes`, `get_scene`, `get_studio_status`, `get_open_scene`, `patch_scene`, `show_control`, `request_upload`.
 - The scene open in Voluma Studio (the user's browser) for the upload and presentation steps.
-- A shell with Python 3 that can reach `assets.voluma.ai`. If downloads there fail with 403, the shell most likely only allows listed domains: tell the user that `assets.voluma.ai` has to be reachable from it, and stop.
+- A shell with Python 3 that can reach `assets.voluma.ai` (downloads) and the upload host in the signed address `request_upload` returns (`*.r2.cloudflarestorage.com`). If downloads fail with 403, the shell most likely only allows listed websites: tell the user to allow `assets.voluma.ai` and `de1028f560703af57f221aeee8a0ba4b.r2.cloudflarestorage.com` (in the Claude app: Settings > Capabilities > Allowed websites; on Team and Enterprise plans their admin does this), and stop.
 - A way to look at the scan for floor finishes (a browser tool on the scene's view page). Without one, ask the user for the finishes or record them as TBC.
 
 ## Works for any building type
@@ -28,7 +28,7 @@ Decide the type first and say it in one line to the user; the scripts adapt to w
 ## Setup (every new session)
 - The scripts are in the `scripts/` folder next to this file. Set `VT` to its absolute path (in Claude: `${CLAUDE_SKILL_DIR}/scripts`) and run them as `python3 "$VT/<script>"`.
 - Work in a new folder `<scene-slug>/` under the current working directory and run the scripts from there. Your own measuring code that imports `common.py` needs `PYTHONPATH="$VT"`.
-- Python packages: `ifcopenshell trimesh pyvista shapely matplotlib pillow scipy`. Check first whether they import. If not, install them into a virtual environment (`python3 -m venv .venv`, then `.venv/bin/pip install ...`) and use that Python; never install into the system Python. `fetch_mesh.py` needs no packages.
+- Python packages: `ifcopenshell trimesh networkx pyvista shapely matplotlib pillow scipy reportlab`. Check first whether they import. If not, install them into a virtual environment (`python3 -m venv .venv`, then `.venv/bin/pip install ...`) and use that Python; never install into the system Python. Where `venv` is missing (Debian and Ubuntu without `python3-venv`) and `uv` is available, use `uv venv .venv` and `uv pip install --python .venv/bin/python ...`; otherwise ask the user. `fetch_mesh.py` needs no packages.
 - The renders open an off-screen window. On a Linux machine without a display, run them under `xvfb-run -a`; elsewhere run them directly.
 
 ## 0. Find the scene
@@ -73,10 +73,12 @@ Decide the type first and say it in one line to the user; the scripts adapt to w
 - New markers have negative ids. A later patch on them must include `title` and `shape.geometry`. To revise an unsaved presentation, patch the existing ids; or remove the old negative ids and re-add with a fresh `--first-id`.
 
 ## 6. Report (PDF)
-- Sections: Summary (key-value table), Method, Building and levels, Spaces and floor finishes (net + headroom >= 1.5 m + finish + confidence, plus a finish-by-type table with areas and colours), Walls/column/roof, Doors, Windows (+ front elevation), Plans (combined image), Dollhouse cutaways (2 per storey + whole building), Data quality and site checks (checklist), Deliverables + coordinates. Take all numbers from `<slug>.ifc.summary.json`.
-- **With Claude's Docs connector**: follow [references/report-claude-docs.md](references/report-claude-docs.md) (a doc with the images, exported to PDF).
-- **Without it**: write the same sections and images as one Markdown or HTML file and convert it to an A4 PDF with whatever tool the environment has. If none works, deliver that file with the images and say that there is no PDF.
-- Check the PDF pages (for example a `pdftoppm` contact sheet) before sending.
+- `python3 "$VT/build_report_pdf.py" spec.json <slug>.ifc.summary.json renders <slug>-report.pdf --notes notes.json` -> an A4 PDF with every section: Summary, Method, Building and levels, Spaces and floor finishes (net + headroom >= 1.5 m under a pitched roof + finish + confidence, and a finish-by-type table with the Voluma colours), Walls/columns/roof, Doors, Windows (+ front elevation when there is one), Plans (one page per storey), Dollhouse cutaways (front and rear per storey + whole building), Data quality and site checks, Deliverables and coordinates. All numbers come from the summary and `spec.json`, so fix those, not the PDF.
+- `notes.json` is the only text you write: `{"summary": "<one paragraph: type of building, what was scanned, the main findings>", "quality": "<one paragraph on scan coverage>", "checks": ["<site checks the generated list misses>"]}`. The site checks list already holds every room, finish and opening below high confidence and the spec's `notes`.
+- For a report in the user's language, pass `--labels labels.json` with translations of the `LABELS` entries at the top of the script (write the notes in that language too).
+- It stops with exit code 2 and the missing names when a plan or dollhouse image is missing: run step 3 again.
+- Look at every page before sending (for example `pdftoppm -r 60 -png <slug>-report.pdf page` and a contact sheet).
+- If the user wants a report they can edit, and Claude's Docs connector is available, build it as a doc instead: [references/report-claude-docs.md](references/report-claude-docs.md).
 
 ## 7. Wrap-up
 Send the PDF, the IFC and `spec.json` (or give their paths). Report: what is in Voluma (and that the user must review and Save), area totals, floor finishes, confidence summary and site checks, and anything you could not verify (e.g. model alignment if the Studio viewport did not render).

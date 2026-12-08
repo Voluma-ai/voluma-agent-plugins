@@ -26,15 +26,7 @@ for e in f.by_type("IfcProduct"):
 HAS_EXT = any(w.get("ext") for w in S["walls"])
 SIDES = S.get("frame", {}).get("sides") or (["street side", "garden side"] if HAS_EXT else ["front side (v-)", "back side (v+)"])
 storeys = S["storeys"]; snames = {s["name"]: s for s in storeys}
-import importlib.util as _iu
-# same colour table as the IFC builder, so the report matches Voluma
-FINISH_COLOURS = [("tile", "#cfd4d6"), ("mahogany", "#8e3b2c"), ("oak", "#c9a978"), ("laminate", "#d2b48c"), ("timber", "#9a8f80"),
-                  ("chipboard", "#b8a07a"), ("concrete", "#a9a9a9"), ("vinyl", "#a7b8a0"), ("carpet", "#8a8fa8"), ("plank", "#b08a5a")]
-def finish_colour(name):
-    n = (name or "").lower()
-    for k, c in FINISH_COLOURS:
-        if k in n: return c
-    return "#e2ddd3"
+from finishes import finish_colour  # same colours as the IFC builder, so the report matches Voluma
 spcol, spfin = {}, {}
 for sp in f.by_type("IfcSpace"):
     fin = U.get_psets(sp).get("Pset_SpaceCoveringRequirements", {}).get("FloorCovering", "TBC")

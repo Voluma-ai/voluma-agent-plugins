@@ -26,16 +26,10 @@ def place(p, z=0.0):
     api.run("geometry.edit_object_placement", f, product=p, matrix=m, is_si=True)
 def rep(product, items):
     api.run("geometry.assign_representation", f, product=product, representation=sb.get_representation(body, items))
-# ---- colours (shared with render_report_generic.py so Voluma and the report match) ----
+# ---- colours (finish colours in finishes.py, shared with the report scripts so Voluma and the report match) ----
 COLOURS = {"wall": ("#ecebe6", 0.0), "slab": ("#d9d6cf", 0.0), "roof": ("#b8826a", 0.0), "door": ("#8c3b22", 0.0),
            "window": ("#3a8ee6", 0.55), "skylight": ("#3a8ee6", 0.55), "column": ("#555555", 0.0), "space": ("#9fc5e8", 0.85)}
-FINISH_COLOURS = [("tile", "#cfd4d6"), ("mahogany", "#8e3b2c"), ("oak", "#c9a978"), ("laminate", "#d2b48c"), ("timber", "#9a8f80"),
-                  ("chipboard", "#b8a07a"), ("concrete", "#a9a9a9"), ("vinyl", "#a7b8a0"), ("carpet", "#8a8fa8"), ("plank", "#b08a5a")]
-def finish_colour(name):
-    n = (name or "").lower()
-    for k, c in FINISH_COLOURS:
-        if k in n: return c
-    return "#e2ddd3"
+from finishes import finish_colour
 _styles = {}
 def style_for(key, hexcol, transp=0.0):
     if key not in _styles:

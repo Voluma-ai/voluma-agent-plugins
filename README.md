@@ -1,61 +1,111 @@
-# Voluma agent plugins
+# Voluma for AI assistants
 
-Plugins for AI assistants. The one plugin so far, `voluma`, connects the Voluma MCP server and adds Voluma skills. The repository root is the plugin.
+Connect your AI assistant to [Voluma](https://voluma.ai), so it can read your 3D scenes, work in the scene you have open in Voluma Studio, and run ready-made workflows on your scans.
 
-Status: first scaffold, Claude only. Not published anywhere yet.
+This repository is a plugin marketplace with one plugin, `voluma`. It adds:
 
-## What is in it
+- **The Voluma connector** (MCP server at `https://api.voluma.ai/mcp`). Your assistant can list and read your scenes, show you where a setting is in Studio, change the scene you have open, and upload files to a project.
+- **Skills**, step-by-step workflows the assistant follows. The first one turns a scan into an IFC model, a presentation and a report (see [Scan to IFC report](#scan-to-ifc-report)).
 
-| Path | What |
-|---|---|
-| `.claude-plugin/plugin.json` | Claude plugin manifest |
-| `.claude-plugin/marketplace.json` | Lets Claude install the plugin straight from this repository |
-| `.mcp.json` | The Voluma MCP server address. Users are expected to sign in with their Voluma account, no token (not yet tried through the plugin) |
-| `skills/voluma-scan-to-ifc-report/` | Skill: an LCC2 scan scene becomes an IFC model, a Voluma presentation and a report |
+## What the assistant can and cannot do
 
-The MCP server itself lives in the `voluma-supabase` repository (`supabase/functions/mcp`). This repository only points at it.
+- It only sees the scenes of the organizations you belong to, with the permissions you have.
+- Changes to a scene land in your open Studio tab as **unsaved changes**. Nothing is saved until you review it and click Save; Revert throws it away.
+- Uploads are the exception. Studio asks you to allow **each file** before it is uploaded, and an uploaded file is kept at once: Revert does not remove it. You can delete it on the project's Files tab.
+- You can disconnect the assistant at any time under **Account › AI assistants** in Voluma.
 
-## Try it in Claude Code
+## Install
 
-Check the files:
+You need a Voluma account. You sign in to Voluma and allow the connection the first time the assistant uses it; no token is needed.
 
-```bash
-claude plugin validate .
-```
-
-Load the plugin for one session without installing it:
-
-```bash
-claude --plugin-dir .
-```
-
-Once the repository is on GitHub as `Voluma-ai/voluma-agent-plugins`, people install it with:
+### Claude Code
 
 ```text
 /plugin marketplace add Voluma-ai/voluma-agent-plugins
 /plugin install voluma@voluma
 ```
 
-Someone who already added a server named `voluma` by hand (`claude mcp add ... voluma ...`) sees the Voluma tools twice. Remove the hand-added one first.
+Then run `/mcp`, choose `voluma` and sign in.
 
-## The scan to IFC skill
+### Claude app (Cowork)
 
-`SKILL.md` holds the steps. `scripts/` holds the tools it runs and `references/` the details it reads when needed.
+1. Open **Customize › Plugins**, choose **Add marketplace** and enter `Voluma-ai/voluma-agent-plugins`.
+2. Install the **Voluma** plugin.
+3. Open its **Connectors** tab and connect Voluma. Sign in and click **Allow** on the Voluma consent page.
 
-| Script | Needs | Tested here |
+Skills that download or upload files (such as Scan to IFC report) run commands in Claude's sandbox, which only reaches the websites you allow:
+
+- Individual plans: **Settings › Capabilities**, turn on **Use the internet while making files**, then under **Allowed websites** add `assets.voluma.ai` and `de1028f560703af57f221aeee8a0ba4b.r2.cloudflarestorage.com` (where uploads go).
+- Team and Enterprise: an admin adds the same two domains under **Organization settings › Capabilities › Additional allowed domains**.
+
+### Codex
+
+```bash
+codex plugin marketplace add Voluma-ai/voluma-agent-plugins
+codex plugin add voluma@voluma
+codex mcp login voluma
+```
+
+The last command opens your browser to sign in to Voluma.
+
+### Antigravity
+
+```bash
+agy plugin install https://github.com/Voluma-ai/voluma-agent-plugins
+```
+
+The plugin is shared by the Antigravity CLI, IDE and app. Antigravity asks you to sign in to Voluma the first time it uses the connector.
+
+### Other apps
+
+Any app that supports MCP servers, ChatGPT included, can connect to `https://api.voluma.ai/mcp` directly, without the skills. The [Voluma docs](https://docs.voluma.ai/en/api/connect-assistant) have the steps for each app.
+
+## Scan to IFC report
+
+Turns a Voluma scene with an LCC2 scan into:
+
+- **An IFC model** (IFC4) with storeys, rooms and their areas, walls, roof, doors and windows.
+- **A presentation in your scene**: a first-person walk, a 3D floorplan with the IFC model, one cutaway view per storey with room measurements, and thumbnails. It arrives as unsaved changes for you to review.
+- **A report** (A4 PDF) with plans, dollhouse cutaways, room areas, floor finishes and a checklist for a site visit.
+
+Ask for it in your own words, for example: *"Turn my scene Garden house into an IFC model and a report."*
+
+What it needs:
+
+- A scene whose scan has a collision mesh (LCC2 scans from XGRIDS do).
+- The scene open in Voluma Studio while the assistant works: that is where the presentation appears and where you allow the uploads (the IFC file and one thumbnail per view).
+- Python 3. The assistant installs the Python packages it needs into a separate environment in its working folder, not into your system.
+
+The assistant measures from the scan, so check the result: it tells you how confident it is about each room, which floor finishes it could not see, and what to check on site.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| Voluma tools show up twice | You also added a `voluma` server by hand (`claude mcp add ...`). Remove that one. |
+| Downloads from `assets.voluma.ai` fail with 403 | The sandbox does not allow that website. Add it as described under [Claude app (Cowork)](#claude-app-cowork). |
+| The upload request gets no answer | Keep the scene open in a visible Studio tab. If Studio has been open for a long time, reload the tab and ask again. |
+| An upload cannot be sent | The upload address is not allowed in the sandbox. Allow it, or drop the files on the project's Files tab yourself when the assistant asks. |
+
+## Development
+
+```bash
+claude plugin validate .
+claude --plugin-dir .
+```
+
+The second command loads the plugin from this folder for one Claude Code session, without installing it.
+
+Each app reads its own manifest and server config; all of them share `skills/`:
+
+| App | Manifest | Server config |
 |---|---|---|
-| `fetch_mesh.py` | Python standard library | Run against a real scene: 32 tiles, about 5 MB |
-| `common.py`, `build_ifc_from_spec.py`, `render_report_generic.py`, `thumbs.py`, `make_scene_patch.py` | `ifcopenshell trimesh pyvista shapely matplotlib pillow scipy` | Compile only. Copied from the original skill, where they ran in Claude's chat sandbox on three building types |
+| Claude | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | `.mcp.json` |
+| Codex and ChatGPT | `plugin.json` (Codex also reads the Claude marketplace file) | `mcp.json` |
+| Antigravity | `.antigravity-plugin/plugin.json` | `mcp_config.json` |
 
-Two lines differ from the original scripts: the docstring of `make_scene_patch.py`, and `thumbs.py` now writes its temporary image to the system temp folder instead of `/tmp`.
+Keep the name, version and description the same in all three manifests. `agy plugin validate --strict .` checks the Antigravity files; it warns about the files of the other apps, which is expected.
 
-## Open items
+## Licence
 
-1. **Upload tool (built, not deployed).** `request_upload` asks the user in their open Studio tab to allow each file, then returns a signed address the skill PUTs the file to. It needs the voluma-supabase migration `20261127120000_studio_command_sign_upload.sql` and the `mcp` function deployed, and the voluma-studio change released. Until then the skill falls back to the user uploading in Studio. A mesh tool is not needed: the assets are public and `get_scene` already gives the index URL, so `fetch_mesh.py` covers it.
-2. **Mesh access from the Claude app (chat and Cowork).** `fetch_mesh.py` works from a normal shell (Claude Code). The original skill got a 403 from `assets.voluma.ai` inside the Claude app's sandbox; the cause is most likely the sandbox's network rules, not Voluma's asset gateway, but that was not reproduced. Until a route is settled, step 1 probably stops in the app. MCP tools cannot fix this: a mesh is megabytes, and the server takes requests of at most 1 MB, so the bytes cannot pass through it. An upload tool hits the same wall, because the file still goes from the sandbox to Voluma's storage host. The route is the app letting the sandbox reach Voluma's hosts.
-3. **Server address (done).** `.mcp.json` points at `https://api.voluma.ai/mcp`, the voluma-supabase `workers/api-gateway` in front of the `mcp` function. The address ends up in every install, so it never changes; the gateway keeps it stable if the function moves.
-4. **Report step.** The tested route uses Claude's Docs connector (`references/report-claude-docs.md`). The fallback in `SKILL.md` is untested. A script that writes the PDF would make this step the same everywhere.
-5. **ChatGPT and Gemini.** Not added yet. They read the same `skills/` folder and need their own manifest and MCP config beside the Claude ones (ChatGPT: `plugin.json` and `mcp.json` at the root; Antigravity CLI: `.antigravity-plugin/plugin.json` and `mcp_config.json`). Check each format against the vendor's current docs when adding it.
-6. **Licence.** None chosen yet.
-7. **End-to-end run.** The rewritten skill has not been run as a whole from this repository. Checked so far: `claude plugin validate` passes, and a Claude Code session started with `--plugin-dir .` lists the skill as `voluma:voluma-scan-to-ifc-report` and the `voluma` server.
-8. **Example spec.** `references/spec-format.md` keeps the geometry of a real scanned house, with its address removed. Confirm that is fine before the first commit, or replace it with made-up numbers.
+[Apache License 2.0](LICENSE). The licence covers the code and skills in this repository. It does not cover the Voluma service or the Voluma name and logo.
