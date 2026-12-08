@@ -1,0 +1,13 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "scan-to-ifc-report",
+  "displayName": "Voluma Scan to IFC report",
+  "version": "0.3.0",
+  "description": "Turns a Voluma scene with an LCC2 scan into an IFC model, a presentation in the scene and a PDF report. Needs the voluma plugin for the connection to Voluma.",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "Voluma",
+    "url": "https://voluma.ai"
+  },
+  "license": "Apache-2.0"
+}

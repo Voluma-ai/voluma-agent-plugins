@@ -1,0 +1,22 @@
+{
+  "name": "voluma",
+  "displayName": "Voluma",
+  "version": "0.3.0",
+  "description": "Connects your AI assistant to your Voluma 3D scenes: list and read scenes, change the scene you have open in Voluma Studio, and upload files to a project.",
+  "author": {
+    "name": "Voluma",
+    "url": "https://voluma.ai"
+  },
+  "homepage": "https://voluma.ai",
+  "repository": "https://github.com/Voluma-ai/voluma-agent-plugins",
+  "license": "Apache-2.0",
+  "keywords": [
+    "voluma",
+    "3d",
+    "gaussian-splats",
+    "scans",
+    "mcp"
+  ],
+  "privacyPolicyUrl": "https://voluma.ai/privacy",
+  "icon": ".claude-plugin/icon.png"
+}

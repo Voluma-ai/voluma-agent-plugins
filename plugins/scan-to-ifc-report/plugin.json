@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "scan-to-ifc-report",
+  "version": "0.3.0",
+  "description": "Turns a Voluma scene with an LCC2 scan into an IFC model, a presentation in the scene and a PDF report. Needs the voluma plugin for the connection to Voluma.",
+  "author": {
+    "name": "Voluma",
+    "url": "https://voluma.ai"
+  },
+  "homepage": "https://voluma.ai",
+  "repository": "https://github.com/Voluma-ai/voluma-agent-plugins",
+  "license": "Apache-2.0",
+  "keywords": [
+    "voluma",
+    "ifc",
+    "bim",
+    "floorplan",
+    "lcc2"
+  ]
+}

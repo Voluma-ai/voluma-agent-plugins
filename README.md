@@ -2,12 +2,10 @@
 
 Connect your AI assistant to [Voluma](https://voluma.ai), so it can read your 3D scenes, work in the scene you have open in Voluma Studio, and run ready-made workflows on your scans.
 
-This repository is a plugin marketplace with one plugin, `voluma`. It adds:
+This repository is a plugin marketplace with two plugins:
 
-- **The Voluma connector** (MCP server at `https://api.voluma.ai/mcp`). Your assistant can list and read your scenes, show you where a setting is in Studio, change the scene you have open, and upload files to a project.
-- **Skills**, step-by-step workflows the assistant follows:
-  - **scenes** keeps the assistant on the connector for everything in your account, and tells you how to connect when it is not signed in yet.
-  - **scan-to-ifc-report** turns a scan into an IFC model, a presentation and a report (see [Scan to IFC report](#scan-to-ifc-report)).
+- **`voluma`**: the Voluma connector (MCP server at `https://api.voluma.ai/mcp`). Your assistant can list and read your scenes, show you where a setting is in Studio, change the scene you have open, and upload files to a project. Its `scenes` skill keeps the assistant on the connector for everything in your account, and tells you how to connect when it is not signed in yet.
+- **`scan-to-ifc-report`**: a step-by-step workflow that turns a scan into an IFC model, a presentation and a report (see [Scan to IFC report](#scan-to-ifc-report)). It uses the connector, so install `voluma` too.
 
 ## What the assistant can and cannot do
 
@@ -25,9 +23,10 @@ You need a Voluma account. You sign in to Voluma and allow the connection the fi
 ```text
 /plugin marketplace add Voluma-ai/voluma-agent-plugins
 /plugin install voluma@voluma
+/plugin install scan-to-ifc-report@voluma
 ```
 
-Then run `/mcp`, choose `plugin:voluma:voluma` and sign in.
+The second plugin is optional. Then run `/mcp`, choose `plugin:voluma:voluma` and sign in.
 
 ### Updating
 
@@ -36,14 +35,17 @@ Apps do not always fetch a marketplace you added yourself again, so a new versio
 ```text
 /plugin marketplace update voluma
 /plugin update voluma@voluma
+/plugin update scan-to-ifc-report@voluma
 ```
 
-In a terminal the same commands are `claude plugin marketplace update voluma` and `claude plugin update voluma@voluma`; they also update the Claude app. Then quit the app completely (on Linux it keeps running in the system tray when you close its window) and start it again.
+Up to version 0.2, Scan to IFC report was part of the `voluma` plugin. It is now a plugin of its own: install `scan-to-ifc-report@voluma` to keep it.
+
+In a terminal the same commands start with `claude plugin` instead of `/plugin`; they also update the Claude app. Then quit the app completely (on Linux it keeps running in the system tray when you close its window) and start it again.
 
 ### Claude app (Cowork)
 
 1. Open **Settings › Plugins** (in some versions **Customize › Plugins**), choose **Browse plugins**, add a marketplace and enter `Voluma-ai/voluma-agent-plugins`.
-2. Install the **Voluma** plugin.
+2. Install the **Voluma** plugin, and **Voluma Scan to IFC report** if you want it.
 3. Under **Connectors**, click **Connect** next to voluma. Sign in and click **Allow** on the Voluma consent page.
 
 Plugins are saved to your account, so the plugin also works in chat and in the app's Code tab.
@@ -58,7 +60,7 @@ Skills that download or upload files (such as Scan to IFC report) run commands i
 In the Codex app:
 
 1. Open **Plugins**, choose **Add a marketplace** and enter `Voluma-ai/voluma-agent-plugins`.
-2. Install the **Voluma** plugin.
+2. Install the **Voluma** plugin, and **Voluma Scan to IFC report** if you want it.
 3. Open **Settings › MCP servers**, find **voluma** under *From plugins* and click **Authenticate**. Your browser opens: sign in to Voluma and click **Allow**. The browser then shows a local page saying "Authentication complete"; close it.
 4. Start a new task.
 
@@ -69,6 +71,7 @@ With the Codex CLI:
 ```bash
 codex plugin marketplace add Voluma-ai/voluma-agent-plugins
 codex plugin add voluma@voluma
+codex plugin add scan-to-ifc-report@voluma
 codex mcp login voluma
 ```
 
@@ -77,7 +80,8 @@ The last command opens your browser to sign in to Voluma. The app and the CLI sh
 ### Antigravity
 
 ```bash
-agy plugin install https://github.com/Voluma-ai/voluma-agent-plugins
+agy plugin install https://github.com/Voluma-ai/voluma-agent-plugins/tree/main/plugins/voluma
+agy plugin install https://github.com/Voluma-ai/voluma-agent-plugins/tree/main/plugins/scan-to-ifc-report
 ```
 
 The plugin is shared by the Antigravity CLI, IDE and app. Antigravity asks you to sign in to Voluma the first time it uses the connector.
@@ -100,7 +104,8 @@ What it needs:
 
 - A scene whose scan has a collision mesh (LCC2 scans from XGRIDS do).
 - The scene open in Voluma Studio while the assistant works: that is where the presentation appears and where you allow the uploads (the IFC file and one thumbnail per view).
-- Python 3. The assistant installs the Python packages it needs into a separate environment in its working folder, not into your system.
+- The `voluma` plugin, signed in.
+- Python 3. The assistant runs Python scripts on your computer, and installs the Python packages it needs into a separate environment in its working folder, not into your system.
 
 The assistant measures from the scan, so check the result: it tells you how confident it is about each room, which floor finishes it could not see, and what to check on site.
 
@@ -119,20 +124,23 @@ The assistant measures from the scan, so check the result: it tells you how conf
 
 ```bash
 claude plugin validate .
-claude --plugin-dir .
+claude plugin validate plugins/voluma
+claude --plugin-dir plugins/voluma --plugin-dir plugins/scan-to-ifc-report
 ```
 
-The second command loads the plugin from this folder for one Claude Code session, without installing it.
+The last command loads both plugins from this folder for one Claude Code session, without installing them.
 
-Each app reads its own manifest and server config; all of them share `skills/`:
+The marketplace file is `.claude-plugin/marketplace.json` (Codex reads it too). Each plugin folder under `plugins/` has a manifest for each app and shares its `skills/`:
 
-| App | Manifest | Server config |
+| App | Manifest | Server config (`voluma` only) |
 |---|---|---|
-| Claude | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | `.mcp.json` |
-| Codex and ChatGPT | `plugin.json` (Codex also reads the Claude marketplace file) | `mcp.json` |
-| Antigravity | `.antigravity-plugin/plugin.json` | `mcp_config.json` |
+| Claude | `.claude-plugin/plugin.json` (icon: `.claude-plugin/icon.png`) | `.mcp.json` |
+| Codex and ChatGPT | `plugin.json` | `mcp.json` |
+| Antigravity | `.antigravity-plugin/plugin.json` (logo: `assets/logo.png`) | `mcp_config.json` |
 
-Keep the name, version and description the same in all three manifests. Raise the version for every change people should get: apps only offer an update when the version number changes. `agy plugin validate --strict .` checks the Antigravity files; it warns about the files of the other apps, which is expected.
+Keep the name, version and description the same in a plugin's three manifests. Raise the version for every change people should get: apps only offer an update when the version number changes. `agy plugin validate --strict plugins/<name>` checks the Antigravity files; it warns about the files of the other apps, which is expected.
+
+The `voluma` plugin is meant for the official directories, which only accept scripts from verified organizations: keep scripts and programs out of it, and put workflows that need them in a plugin of their own.
 
 ## Licence
 

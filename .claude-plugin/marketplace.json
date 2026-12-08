@@ -1,14 +1,20 @@
 {
   "name": "voluma",
   "owner": {
-    "name": "Voluma"
+    "name": "Voluma",
+    "url": "https://voluma.ai"
   },
   "description": "Voluma's plugins for working with Voluma 3D scenes.",
   "plugins": [
     {
       "name": "voluma",
-      "source": "./",
-      "description": "Work with your Voluma 3D scenes: connects the Voluma MCP server and adds skills such as turning an LCC2 scan into an IFC model, a presentation and a report."
+      "source": "./plugins/voluma",
+      "description": "Connects your AI assistant to your Voluma 3D scenes: list and read scenes, change the scene you have open in Voluma Studio, and upload files to a project."
+    },
+    {
+      "name": "scan-to-ifc-report",
+      "source": "./plugins/scan-to-ifc-report",
+      "description": "Turns a Voluma scene with an LCC2 scan into an IFC model, a presentation in the scene and a PDF report. Needs the voluma plugin for the connection to Voluma."
     }
   ]
 }
