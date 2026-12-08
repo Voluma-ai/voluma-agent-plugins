@@ -1,19 +1,38 @@
 """Builds the Voluma scene patch (the presentation) from spec.json.
 Markers: Walk (first person) spawn, '3D floorplan' (orbit, IFC model + opening rulers + dimmer + light),
-one label marker per storey (orbit, clip box keeping the storey, room area rulers). Ids negative (new)."""
+one label marker per storey (orbit, clip box keeping the storey, room area rulers). Ids negative (new).
+--splat-transform: the scene's scene.properties.splat.transform (get_scene). The mesh is measured in the splat's own
+coordinates, so every position, rotation and scale is moved into scene coordinates with it (rotation about y and
+uniform scale only). When the patch is larger than --max-bytes it is also written as parts (<out>_part1.json, ...):
+send them to patch_scene in order; parents come first."""
 import json, math, sys
 import argparse
 ap = argparse.ArgumentParser()
 ap.add_argument("ifc_url"); ap.add_argument("--summary", required=True, help="<model>.ifc.summary.json written by build_ifc_from_spec.py (IFC origin point)"); ap.add_argument("--spec", default="spec.json"); ap.add_argument("--out", default="scene_patch.json")
 ap.add_argument("--thumb-prefix", default=None, help="e.g. https://assets.voluma.ai/<client>/<project>/<slug>-thumb- (files <prefix>walk.jpg, 3d.jpg, <storey id lower>.jpg)")
 ap.add_argument("--first-id", type=int, default=-7000001, help="first (negative) marker id; pick one not used in the scene")
+ap.add_argument("--splat-transform", default=None, help='JSON of scene.properties.splat.transform, e.g. {"position":{"x":1,"y":0,"z":2},"rotation":{"x":0,"y":1.27,"z":0},"scale":{"x":1,"y":1,"z":1}}')
+ap.add_argument("--max-bytes", type=int, default=15000, help="split the patch into parts of about this size for patch_scene")
 A = ap.parse_args()
 S = json.load(open(A.spec)); IFC_URL = A.ifc_url; THUMB = A.thumb_prefix
 def thumb(key): return {"thumbnail": {"url": THUMB + key + ".jpg"}} if THUMB else {}
 a = math.radians(S["frame"]["angle_deg"]); C, Sn = math.cos(a), math.sin(a)
 def xz(u, v): return (round(u * C - v * Sn, 4), round(u * Sn + v * C, 4))
-def P(u, y, v): x, z = xz(u, v); return {"x": x, "y": round(y, 4), "z": z}
-ROT = {"x": 0, "y": round(-a, 5), "z": 0}
+# Splat transform: scene = position + Ry(rotation.y) * (scale * splat-local). Other rotations or a non-uniform scale
+# cannot be expressed with the yaw-only marker rotations below, so they stop the script.
+T = json.loads(A.splat_transform) if A.splat_transform else {}
+TP = {k: float((T.get("position") or {}).get(k, 0)) for k in "xyz"}; TR = {k: float((T.get("rotation") or {}).get(k, 0)) for k in "xyz"}
+TSv = [float((T.get("scale") or {}).get(k, 1)) for k in "xyz"]
+if abs(TR["x"]) > 1e-6 or abs(TR["z"]) > 1e-6 or max(TSv) - min(TSv) > 1e-6:
+    sys.exit("The splat is tilted (rotation about x or z) or scaled unevenly; this script only supports a rotation about y and a uniform scale. Ask the user to reset the splat transform.")
+TS, TY = TSv[0], TR["y"]; TC, TSn = math.cos(TY), math.sin(TY)
+def W(x, y, z):
+    """splat-local -> scene coordinates (three.js rotation about +y)."""
+    x, y, z = x * TS, y * TS, z * TS
+    return {"x": round(TP["x"] + x * TC + z * TSn, 4), "y": round(TP["y"] + y, 4), "z": round(TP["z"] - x * TSn + z * TC, 4)}
+def P(u, y, v): x, z = xz(u, v); return W(x, y, z)
+def SC(sx, sy, sz): return {"x": round(sx * TS, 3), "y": round(sy * TS, 3), "z": round(sz * TS, 3)}
+ROT = {"x": 0, "y": round(-a + TY, 5), "z": 0}
 nid = [A.first_id]
 def new_id():
     nid[0] -= 1; return nid[0] + 1
@@ -39,9 +58,10 @@ gf = S["storeys"][0]; big = max([s for s in S["spaces"] if s["storey"] == gf["id
 from shapely.geometry import Polygon
 rp = Polygon(big["poly"]).representative_point(); spawn = P(rp.x, gf["elevation"] + 2.0, rp.y)
 walk = new_id()
-M.append({"id": walk, "title": "Walk (first person)", "shape": {"geometry": "none", "transform": {"position": spawn, "rotation": {"x": 0, "y": round(-a + math.pi, 4), "z": 0}, "scale": {"x": 1, "y": 1, "z": 1}}},
+WALK_ROT = {"x": 0, "y": round(-a + math.pi + TY, 4), "z": 0}
+M.append({"id": walk, "title": "Walk (first person)", "shape": {"geometry": "none", "transform": {"position": spawn, "rotation": WALK_ROT, "scale": {"x": 1, "y": 1, "z": 1}}},
           "properties": {"label": {"show": True, "offset": {"y": 0.09}, **thumb("walk")}, "triggers": trig_self,
-                         "viewpoint": {"mode": "firstPerson", "position": spawn, "rotation": {"x": 0, "y": round(-a + math.pi, 4), "z": 0}, "travel": {"ease": "ease.in.out", "duration": 2}}}})
+                         "viewpoint": {"mode": "firstPerson", "position": spawn, "rotation": WALK_ROT, "travel": {"ease": "ease.in.out", "duration": 2}}}})
 # 3D floorplan
 # Voluma moves the IFC's first geometry point (first slab ring point, at the slab underside) to the marker origin,
 # so the marker sits at that point in scene coordinates.
@@ -52,20 +72,22 @@ M.append({"id": fp, "title": "3D floorplan", "shape": {"geometry": "none", "tran
 model = new_id()
 M.append({"id": model, "title": "Floorplan model (IFC)", "parentId": fp,
           "shape": {"geometry": "gltf", "model": {"url": IFC_URL, "bimInspection": True, "bimInspectionOnClick": True}, "collisions": "none",
-                    "transform": {"position": IFC_POS, "rotation": ROT, "scale": {"x": 1, "y": 1, "z": 1}}},
+                    "transform": {"position": IFC_POS, "rotation": ROT, "scale": SC(1, 1, 1)}},
           "properties": {"label": {"show": False}, "visibility": {"inMenu": False}, "triggers": trig_self}})
 # scan dimmer: a tiny keep-inside clip box far above the building hides the scan while the model is shown
 M.append({"id": new_id(), "title": "Scan dimmer", "parentId": fp,
           "shape": {"geometry": "box", "color": "#ffd65a", "shader": {"type": "clip", "color": "#ffd65a", "scope": "all", "enabled": True, "insideOut": True, "brightness": 0.66, "falloffStart": 0.1},
-                    "transform": {"position": P(uc, ytop + 12, vc), "rotation": ROT, "scale": {"x": 0.5, "y": 0.5, "z": 0.5}}},
+                    "transform": {"position": P(uc, ytop + 12, vc), "rotation": ROT, "scale": SC(0.5, 0.5, 0.5)}},
           "properties": {"label": {"show": False}, "visibility": {"inMenu": False}, "viewpoint": {"inFlythrough": False}, "triggers": trig_self}})
 M.append({"id": new_id(), "title": "Light", "parentId": fp,
           "shape": {"geometry": "light", "color": "#e3d9c0", "light": {"splats": {"enabled": False}, "intensity": 5},
                     "transform": {"position": P(uc + 10, ytop + 10, vc - 12), "rotation": {"x": 2.3562, "y": 0, "z": 0}, "scale": {"x": 1, "y": 1, "z": 1}}},
           "properties": {"label": {"show": False}, "visibility": {"inMenu": False}, "viewpoint": {"inFlythrough": False}, "triggers": trig_self}})
-# Opening rulers (width; height for doors and the first window per wall)
+# Opening rulers for doors and windows in the outer walls and the roof (width; height for doors and the first window
+# per wall). Interior doors stay in the IFC and the report: dozens of rulers would clutter the 3D floorplan.
 WD = {w["id"]: w for w in S["walls"]}; seen = set()
 for o in S["openings"]:
+    if not o.get("roof") and not ("wall" in o and WD[o["wall"]].get("ext")): continue
     col = "#ff6b6b" if o["kind"] == "door" else "#48dbfb"
     conf = "" if o["conf"] == "high" else f" ({o['conf']} conf.)"
     if o.get("roof"):
@@ -96,15 +118,28 @@ for i, s in enumerate(S["storeys"]):
     h = 1.75
     M.append({"id": new_id(), "title": f"{s['name']} clip", "parentId": sid,
               "shape": {"geometry": "box", "color": "#ffd65a", "shader": {"type": "clip", "color": "#ffd65a", "scope": "all", "enabled": True, "insideOut": True, "brightness": 0.66, "falloffStart": 0.1},
-                        "transform": {"position": P(uc, s["elevation"] - 0.1 + h / 2, vc), "rotation": ROT, "scale": {"x": round(u1 - u0 + 0.6, 2), "y": round(h, 2), "z": round(v1 - v0 + 0.6, 2)}}},
+                        "transform": {"position": P(uc, s["elevation"] - 0.1 + h / 2, vc), "rotation": ROT, "scale": SC(u1 - u0 + 0.6, h, v1 - v0 + 0.6)}},
               "properties": {"label": {"show": False}, "visibility": {"inMenu": False}, "triggers": trig_self}})
     for j, sp in enumerate([x for x in S["spaces"] if x["storey"] == s["id"] and "stair" not in x["name"].lower()]):
         cov = sp.get("covering", "TBC"); name = sp["name"] + f" · floor: {cov}" + ("" if sp.get("covering_conf", "high") == "high" else f" ({sp.get('covering_conf')} conf.)")
         M.append(ruler(name, [P(p[0], s["elevation"] + 0.03, p[1]) for p in sp["poly"]], PAL[j % len(PAL)], sid))
 patch = {"format": "voluma.scene-patch", "version": 1,
-         "scene": {"properties": {"camera": {"firstPerson": {"mode": "toggledOn", "floorY": S["storeys"][0]["elevation"]}},
+         "scene": {"properties": {"camera": {"firstPerson": {"mode": "toggledOn", "floorY": P(uc, S["storeys"][0]["elevation"], vc)["y"]}},
                                   "appearance": {"carousel": {"show": True, "showTitles": True}},
                                   "interaction": {"selection": {"mode": "hideOtherChildren"}, "visitors": {"measure": True}}}},
          "markers": M}
 json.dump(patch, open(A.out, "w"))
 print(len(M), "markers; walk", walk, "fp", fp, "model", model)
+# patch_scene calls carry the whole patch as tool input: keep each call small. Parents before their children.
+def size(x): return len(json.dumps(x, separators=(",", ":"), ensure_ascii=False))
+if size(patch) > A.max_bytes:
+    order = [m for m in M if "parentId" not in m] + [m for m in M if "parentId" in m]; parts, cur, n = [], [], 0
+    for m in order:
+        if cur and n + size(m) > A.max_bytes: parts.append(cur); cur, n = [], 0
+        cur.append(m); n += size(m)
+    parts.append(cur); base = A.out[:-5] if A.out.endswith(".json") else A.out
+    for i, part in enumerate(parts, 1):
+        q = {"format": patch["format"], "version": patch["version"], "markers": part}
+        if i == 1: q["scene"] = patch["scene"]
+        open(f"{base}_part{i}.json", "w").write(json.dumps(q, separators=(",", ":"), ensure_ascii=False))
+    print(f"also written as {len(parts)} parts: {base}_part1.json ... {base}_part{len(parts)}.json; send them in order")

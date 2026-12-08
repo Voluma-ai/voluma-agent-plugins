@@ -24,6 +24,7 @@ Decide the type first and say it in one line to the user; the scripts adapt to w
 - **With exterior**: facade/party walls `ext: true`; the front elevation is drawn from the ext walls on the lowest-v line. Put the street side at v < 0.
 - **Roof**: pitched = `roof.profile_inner` (underside (v, y) polyline, extruded `u0..u1`) + optional `dormer_cuts`, `flat_roofs` on dormers; flat roof only = `roof.flat_roofs` without `profile_inner`; glazed roofs/skylights = a `flat_roofs` entry with `"glazed": true` (keep it separate from the solid roof area); roof windows in a pitched slope = openings with `"roof": true`. No roof scanned = no `roof` key. Headroom areas (>= 1.5 m) only differ from net areas under a pitched roof; drop that column otherwise.
 - **Rotation**: any angle; set `frame.angle_deg` so walls align with u/v.
+- **Limits**: walls run along u or v only, so a facade that is off square follows its average line; a hipped roof keeps only its front and rear slopes; dormer roofs are flat; a bay window's projection is not modelled. Write each simplification you make in `notes`.
 
 ## Setup (every new session)
 - The scripts are in the `scripts/` folder next to this file. Set `VT` to its absolute path (in Claude: `${CLAUDE_SKILL_DIR}/scripts`) and run them as `python3 "$VT/<script>"`.
@@ -32,12 +33,13 @@ Decide the type first and say it in one line to the user; the scripts adapt to w
 - The renders open an off-screen window. On a Linux machine without a display, run them under `xvfb-run -a`; elsewhere run them directly.
 
 ## 0. Find the scene
-- `list_scenes(search=...)`, `get_studio_status`, `get_open_scene(scene_id)`. `get_scene(scene_id)` gives `scene.mainSplat.url`: for an LCC2 scan that is the `.lcc2` index.
+- `list_scenes(search=...)`, `get_studio_status`, `get_open_scene(scene_id)`. `get_scene(scene_id)` gives `scene.mainSplat.url`: for an LCC2 scan that is the `.lcc2` index. An older `.lcc` file has no collision mesh: ask the user to point the scene at the scan's `.lcc2` export.
+- Note `scene.properties.splat.transform`. Measuring happens in the splat's own coordinates; `make_scene_patch.py --splat-transform` moves the presentation into scene coordinates. It supports a move, a rotation about y and a uniform scale; a tilted or unevenly scaled splat stops it: ask the user to reset that transform.
 - Check sibling scenes (e.g. an older "floorplan" scene of the same address) for rooms or rulers to cross-check, and for first-person views of every room (used for floor finishes).
 
 ## 1. Get the mesh into the working folder
 - `python3 "$VT/fetch_mesh.py" <lcc2 index url> mesh` reads `root.meshFiles` from the index (binary PLY collision-mesh tiles under `data/mesh/`) and saves them as `mesh/t00.ply`..., with sizes and SHA-256 in `mesh/tiles.json`.
-- Exit code 2 = the scene has no collision mesh. Tell the user; this skill cannot measure such a scene.
+- Exit code 2 = the scene has no collision mesh (the message says whether it is an older `.lcc` file). Tell the user; this skill cannot measure such a scene.
 - `common.load_tiles()` converts LCC2 raw -> scene: `scene = (-x_raw, z_raw, y_raw)`.
 
 ## 2. Measure (Python with `common.py`)
@@ -55,22 +57,21 @@ Decide the type first and say it in one line to the user; the scripts adapt to w
 - `python3 "$VT/build_ifc_from_spec.py" spec.json <slug>.ifc` -> also writes `<slug>.ifc.summary.json` (IFC origin point `origin_uyv`, rooms with areas and headroom areas, openings, counts). IFC4, metres, IFC X = u, Y = -v, Z = height; walls along v clipped to the roof profile; openings + fillings; Pset_*Common, Qto_*, `Voluma_Detection` psets; per space `AreaWithHeadroomOver1_5m`.
 - **Colours are in the IFC** (Voluma shows an unstyled IFC in one default colour): every element gets an IfcSurfaceStyle; floors get an IfcCovering FLOORING coloured by finish. The report renders use the same colours, so Voluma and the PDF match.
 - `python3 "$VT/render_report_generic.py" <slug>.ifc spec.json renders` -> plan_<storey>.png, elevation_front.png, dollhouse_<storey>_front/rear.png (cut 1.6 m above the floor), dollhouse_whole_front/rear.png. Look at every image before using it.
-- Combine the plans side by side into one trimmed image (so the PDF does not split them) and trim the elevation (PIL `ImageChops.difference` bbox).
 - `python3 "$VT/thumbs.py" <slug>.ifc spec.json renders <slug>-thumb-` -> walk/3d/<storey>.jpg (256x160). Look at them.
 
 ## 4. Get the IFC and thumbnails into Voluma
 - Files: `<slug>.ifc` and every `<slug>-thumb-*.jpg`. They belong in the scene's project, where they are served as `https://assets.voluma.ai/<client>/<project>/<file>`.
-- For each file call `request_upload(scene_id, file_name, size_bytes, content_type)` (`application/octet-stream` for the IFC, `image/jpeg` for thumbnails). Tell the user first that Studio will ask them to allow each file. It returns a signed address: send the file with exactly the PUT, headers and size it gives (`curl --fail -X PUT -H "Content-Type: ..." --data-binary @<file> '<url>'`). Uploads are kept at once, so upload only the files listed above.
+- For each file call `request_upload(scene_id, file_name, size_bytes, content_type)` (`application/octet-stream` for the IFC, `image/jpeg` for thumbnails). Tell the user first that Studio will ask them to allow each file, one after another, and how many. Ask for one file at a time and send it before asking for the next. If a request times out, ask the user whether to try again: they may have missed the dialog. It returns a signed address: send the file with exactly the PUT, headers and size it gives (`curl --fail -X PUT -H "Content-Type: ..." --data-binary @<file> '<url>'`). Uploads are kept at once, so upload only the files listed above.
 - If the user does not allow a file, stop uploading and ask what they want. If a file exists, ask before passing `overwrite: true`.
 - If `request_upload` is not available, or the PUT cannot reach the upload host from this shell, the user uploads instead: give them the folder and file names and ask them to drop the files on the Files tab of the scene's Studio (`/edit/<client>/<project>/<slug>`). Wait until they say it is done.
 - Verify every URL: download it without cache and compare its SHA-256 with the local file.
 - If that tab is the only Studio tab of the scene, live patches land there; leave it open for the user to review.
 
 ## 5. Voluma presentation - `make_scene_patch.py`
-- `python3 "$VT/make_scene_patch.py" <ifc_url> --summary <slug>.ifc.summary.json --thumb-prefix https://assets.voluma.ai/<client>/<project>/<slug>-thumb- --first-id <unused negative id>` -> `scene_patch.json`; apply with `patch_scene(scene_id, patch)`.
+- `python3 "$VT/make_scene_patch.py" <ifc_url> --summary <slug>.ifc.summary.json --thumb-prefix https://assets.voluma.ai/<client>/<project>/<slug>-thumb- --first-id <unused negative id>` -> `scene_patch.json`; apply with `patch_scene(scene_id, patch)`. Pass `--splat-transform '<scene.properties.splat.transform as JSON>'` when the splat is moved, rotated or scaled. A large presentation is also written as `scene_patch_part1.json`, ...: send the parts with `patch_scene` in order (each call carries the whole part).
 - What it builds: scene carousel on (titles), selection `hideOtherChildren`, first person toggledOn with floorY = ground floor; **Walk (first person)** spawn in the biggest ground-floor room; **3D floorplan** (orbit from the street side; IFC model with bimInspection, rotation y = -angle, positioned at the IFC origin point; a tiny keep-inside clip box far above the house that hides the scan; a light; width/height rulers for every door and window); **one marker per storey** (orbit; keep-inside clip box from 0.1 m below the floor to 1.65 m above it; room rulers titled `<room> · floor: <finish>`; stairs skipped); thumbnails on Walk, 3D floorplan and every storey marker.
 - **IFC origin shift**: Voluma moves the file's first geometry point (first slab ring point at its underside) to the marker origin; the builder writes that point to the summary and the script places the marker there. If the user's Studio is visible, confirm with show_control on `editor.marker-properties.marker|allow-bim-inspection` ("First point of the file"), and ask the user to check that the model lines up with the scan.
-- New markers have negative ids. A later patch on them must include `title` and `shape.geometry`. To revise an unsaved presentation, patch the existing ids; or remove the old negative ids and re-add with a fresh `--first-id`.
+- New markers have negative ids. A later patch on them must include `title` and `shape.geometry`. To revise an unsaved presentation, remove the old negative ids (`removeMarkers` in the first part) and re-add with a fresh `--first-id`; patching the old ids after the marker list changed mixes markers up. Rulers are made for outside doors and windows only; interior doors are in the IFC and the report.
 
 ## 6. Report (PDF)
 - `python3 "$VT/build_report_pdf.py" spec.json <slug>.ifc.summary.json renders <slug>-report.pdf --notes notes.json` -> an A4 PDF with every section: Summary, Method, Building and levels, Spaces and floor finishes (net + headroom >= 1.5 m under a pitched roof + finish + confidence, and a finish-by-type table with the Voluma colours), Walls/columns/roof, Doors, Windows (+ front elevation when there is one), Plans (one page per storey), Dollhouse cutaways (front and rear per storey + whole building), Data quality and site checks, Deliverables and coordinates. All numbers come from the summary and `spec.json`, so fix those, not the PDF.

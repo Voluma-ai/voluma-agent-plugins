@@ -43,13 +43,16 @@ LABELS = {
     "walls_ext": "External walls", "walls_int": "Internal walls", "walls_fmt": "{n} walls, {length:.1f} m, {t} m thick",
     "columns": "Columns", "roof": "Roof", "none": "none",
     "roof_pitched_fmt": "pitched, {slopes} slopes, ridge at {ridge:+.2f} m", "roof_flat_fmt": "flat, {n} parts",
-    "dormers": "dormers", "glazed": "glazed roofs or skylights",
+    "dormer": "dormer", "dormers": "dormers", "glazed": "glazed roofs or skylights",
     "id": "ID", "conf_short": "Conf.", "description": "Description", "size": "W × H m", "sill": "Sill m", "evidence": "Evidence",
     "elevation": "Front facade", "front": "front", "rear": "rear", "whole": "Whole building",
     "check_room": "{room} ({storey}): outline confidence {conf}. Check the walls on site.",
     "check_finish": "{room} ({storey}): floor finish {finish}, confidence {conf}. Check on site.",
     "check_finish_tbc": "{room} ({storey}): floor finish not seen. Check on site.",
     "check_opening": "{id} {subtype} ({storey}): confidence {conf}. {evidence}",
+    "check_rooms_group": "Room outlines with {conf} confidence ({n} rooms): {names}. Check the walls on site.",
+    "check_finish_tbc_group": "Floor finish not seen in {n} rooms: {names}. Check on site.",
+    "check_openings_group": "Doors and windows with medium confidence ({n}): {names}. Check their sizes on site.",
     "files": "Files", "ifc_file": "IFC model", "spec_file": "Building description", "pdf_file": "This report",
     "axes": "Axes", "origin": "IFC origin point", "origin_fmt": "u {u:.3f} m, v {v:.3f} m, height {y:.3f} m (scene)",
     "plan_angle": "Plan rotation", "plan_angle_fmt": "{a:.1f}° about the vertical axis", "slabs_auto": "Floor slabs",
@@ -208,7 +211,7 @@ if roof:
     else:
         desc = L["roof_flat_fmt"].format(n=len(roof.get("flat_roofs", [])))
     extra_parts = []
-    if roof.get("dormer_cuts"): extra_parts.append(f"{len(roof['dormer_cuts'])} {L['dormers']}")
+    if roof.get("dormer_cuts"): n = len(roof["dormer_cuts"]); extra_parts.append(f"{n} {L['dormer'] if n == 1 else L['dormers']}")
     glazed = [fr for fr in roof.get("flat_roofs", []) if fr.get("glazed")]
     if glazed: extra_parts.append(f"{len(glazed)} {L['glazed']}")
     rows5.append((L["roof"], f"{roof.get('name', '')}: {desc}" + (f" ({', '.join(extra_parts)})" if extra_parts else "")))
@@ -244,16 +247,29 @@ for s in storeys:
 story.append(pair(render("dollhouse_whole_front.png"), render("dollhouse_whole_rear.png"), f"{L['whole']} · {L['front']} / {L['rear']}"))
 
 # 10. Data quality and site checks: everything not measured with high confidence, the spec's notes and the assistant's own checks
+# More than GROUP_AT items of one kind become one line with their names, so a large house does not get a list of 80 checks.
+GROUP_AT = 4
+def grouped(items, single, group, **kw):
+    """items: [(name, single-line kwargs)]; one line each, or one grouped line naming them all."""
+    if len(items) > GROUP_AT: return [group.format(n=len(items), names=", ".join(n for n, _ in items), **kw)]
+    return [single.format(**a) for _, a in items]
 checks = []
+for conf in ("low", "medium"):
+    rs = [r for r in rooms if (r["conf"] or "medium") == conf]
+    checks += grouped([(f"{r['name']} ({SNAME.get(r['storey'], r['storey'])})", dict(room=r["name"], storey=SNAME.get(r["storey"], r["storey"]), conf=conf)) for r in rs],
+                      L["check_room"], L["check_rooms_group"], conf=conf)
+tbc = [r for r in rooms if not r["covering"]]
+checks += grouped([(f"{r['name']} ({SNAME.get(r['storey'], r['storey'])})", dict(room=r["name"], storey=SNAME.get(r["storey"], r["storey"]))) for r in tbc],
+                  L["check_finish_tbc"], L["check_finish_tbc_group"])
 for r in rooms:
-    sname = SNAME.get(r["storey"], r["storey"])
-    if (r["conf"] or "medium") != "high": checks.append(L["check_room"].format(room=r["name"], storey=sname, conf=r["conf"] or "medium"))
-    if not r["covering"]: checks.append(L["check_finish_tbc"].format(room=r["name"], storey=sname))
-    elif (r["covering_conf"] or "low") != "high": checks.append(L["check_finish"].format(room=r["name"], storey=sname, finish=r["covering"], conf=r["covering_conf"] or "low"))
-for o in openings:
-    if o["conf"] != "high":
-        ev = (o["evidence"] or "").strip(); ev = ev[:1].upper() + ev[1:]
-        checks.append(L["check_opening"].format(**{**o, "evidence": ev}).strip())
+    if r["covering"] and (r["covering_conf"] or "low") != "high":
+        checks.append(L["check_finish"].format(room=r["name"], storey=SNAME.get(r["storey"], r["storey"]), finish=r["covering"], conf=r["covering_conf"] or "low"))
+def opening_line(o):
+    ev = (o["evidence"] or "").strip(); ev = ev[:1].upper() + ev[1:]
+    return L["check_opening"].format(**{**o, "evidence": ev}).strip()
+checks += [opening_line(o) for o in openings if o["conf"] == "low"]   # low ones keep their evidence, one line each
+med = [o for o in openings if o["conf"] == "medium"]
+checks += [L["check_openings_group"].format(n=len(med), names=", ".join(o["id"] for o in med))] if len(med) > GROUP_AT else [opening_line(o) for o in med]
 checks += list(S.get("notes") or []) + list(NOTES.get("checks") or [])
 story += [PageBreak(), p(L["checks"], "h1")]
 if NOTES.get("quality"): story.append(p(NOTES["quality"]))

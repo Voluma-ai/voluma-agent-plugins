@@ -45,7 +45,11 @@ def main():
     files = root.get("meshFiles") if isinstance(root, dict) else None
     paths = [p.strip() for p in files if isinstance(p, str) and p.strip()] if isinstance(files, list) else []
     if not paths:
-        fail(2, "This scene has no collision mesh (root.meshFiles is empty), so it cannot be measured.")
+        # An older XGRIDS .lcc file (no "root" key) has no mesh index at all; its LCC2 export of the same scan usually does.
+        if isinstance(index, dict) and root is None and "splats" in index:
+            fail(2, "This scene uses an older XGRIDS .lcc file, which has no collision mesh. "
+                    "Point the scene at the LCC2 export of the scan (.lcc2), then try again.")
+        fail(2, "This scene has no collision mesh (the scan was exported without one), so it cannot be measured.")
 
     os.makedirs(out, exist_ok=True)
     tiles, total = [], 0

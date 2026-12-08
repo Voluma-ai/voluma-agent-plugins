@@ -23,8 +23,11 @@ for e in f.by_type('IfcProduct'):
     p.add_mesh(pv.PolyData(v, np.hstack([np.full((len(fa), 1), 3), fa]).ravel()), color=c, ambient=0.55, diffuse=0.6)
 gf = S['storeys'][0]
 big = max([s for s in S['spaces'] if s['storey'] == gf['id']], key=lambda s: Polygon(s['poly']).area)
-rp = Polygon(big['poly']).representative_point(); z = gf['elevation'] + 1.6
-p.camera_position = [(rp.x, -rp.y, z), (rp.x, -rp.y - 6.0, z - 0.3), (0, 0, 1)]; p.camera.view_angle = 75
+u0, v0, u1, v1 = Polygon(big['poly']).bounds; z = gf['elevation'] + 1.6
+# stand just inside one end of the room's longer side and look along it (IFC X = u, Y = -v), so the view shows the room, not a wall
+if u1 - u0 >= v1 - v0: eye, look = (u0 + 0.3, -(v0 + v1) / 2), (u1, -(v0 + v1) / 2)
+else: eye, look = ((u0 + u1) / 2, -(v0 + 0.3)), ((u0 + u1) / 2, -v1)
+p.camera_position = [(*eye, z), (*look, z - 0.3), (0, 0, 1)]; p.camera.view_angle = 75
 import os, tempfile
 WALK = os.path.join(tempfile.gettempdir(), '_walk.png')  # the system temp folder, so this also runs on Windows
 p.enable_anti_aliasing('ssaa'); p.screenshot(WALK); fit(Image.open(WALK)).save(OUT + 'walk.jpg', quality=85)
