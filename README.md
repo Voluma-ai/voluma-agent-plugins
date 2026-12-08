@@ -27,11 +27,24 @@ You need a Voluma account. You sign in to Voluma and allow the connection the fi
 
 Then run `/mcp`, choose `plugin:voluma:voluma` and sign in.
 
+### Updating
+
+Apps do not always fetch a marketplace you added yourself again, so a new version may not show up. Refresh it and update:
+
+```text
+/plugin marketplace update voluma
+/plugin update voluma@voluma
+```
+
+In a terminal the same commands are `claude plugin marketplace update voluma` and `claude plugin update voluma@voluma`; they also update the Claude app. Then quit the app completely (on Linux it keeps running in the system tray when you close its window) and start it again.
+
 ### Claude app (Cowork)
 
-1. Open **Customize › Plugins**, choose **Add marketplace** and enter `Voluma-ai/voluma-agent-plugins`.
+1. Open **Settings › Plugins** (in some versions **Customize › Plugins**), choose **Browse plugins**, add a marketplace and enter `Voluma-ai/voluma-agent-plugins`.
 2. Install the **Voluma** plugin.
-3. Open its **Connectors** tab and connect Voluma. Sign in and click **Allow** on the Voluma consent page.
+3. Under **Connectors**, click **Connect** next to voluma. Sign in and click **Allow** on the Voluma consent page.
+
+Plugins are saved to your account, so the plugin also works in chat and in the app's Code tab.
 
 Skills that download or upload files (such as Scan to IFC report) run commands in Claude's sandbox, which only reaches the websites you allow:
 
@@ -82,6 +95,7 @@ The assistant measures from the scan, so check the result: it tells you how conf
 
 | Problem | What to do |
 |---|---|
+| The assistant cannot find your scenes or your open Studio tab | The connector is signed in to another Voluma account (the browser was signed in as someone else). Disconnect the connector, connect again and check the account on the Voluma consent page; use **Use another account** if it is wrong. |
 | Voluma tools show up twice | You also added the Voluma server by hand (a custom connector, or `claude mcp add ...`). Remove that one. |
 | Downloads from `assets.voluma.ai` fail with 403 | The sandbox does not allow that website. Add it as described under [Claude app (Cowork)](#claude-app-cowork). |
 | The upload request gets no answer | Keep the scene open in a visible Studio tab. If Studio has been open for a long time, reload the tab and ask again. |
