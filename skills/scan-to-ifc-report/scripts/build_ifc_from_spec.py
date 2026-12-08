@@ -281,7 +281,7 @@ for o in S["openings"]:
 
 f.write(OUT)
 _s0 = S["slabs"][0]
-json.dump({"origin_uyv": [_s0["poly"][0][0], _s0["top"] - _s0["thickness"], _s0["poly"][0][1]], "slabs_auto": bool(_s0.get("auto")),
+json.dump({"origin_uyv": [_s0["poly"][0][0], _s0["top"], _s0["poly"][0][1]], "slabs_auto": bool(_s0.get("auto")),
            "rooms": rooms, "openings": summary,
            "counts": {c: len(f.by_type(c)) for c in ("IfcBuildingStorey", "IfcSpace", "IfcSlab", "IfcWall", "IfcColumn", "IfcOpeningElement", "IfcDoor", "IfcWindow", "IfcRoof")}},
           open(OUT + ".summary.json", "w"), indent=1)

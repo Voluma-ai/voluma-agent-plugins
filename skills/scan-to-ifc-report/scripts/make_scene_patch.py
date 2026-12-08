@@ -65,7 +65,8 @@ M.append({"id": walk, "title": "Walk (first person)", "shape": {"geometry": "non
           "properties": {"label": {"show": True, "offset": {"y": 0.09}, **thumb("walk")}, "triggers": trig_self,
                          "viewpoint": {"mode": "firstPerson", "position": spawn, "rotation": WALK_ROT, "travel": {"ease": "ease.in.out", "duration": 2}}}})
 # 3D floorplan
-# Voluma moves the IFC's first geometry point (first slab ring point, at the slab underside) to the marker origin,
+# Voluma moves the IFC's first geometry point (first slab ring point, at the slab top: checked in the viewer, the underside
+# put the model one slab thickness too low) to the marker origin,
 # so the marker sits at that point in scene coordinates.
 _o = json.load(open(A.summary))["origin_uyv"]; IFC_POS = P(_o[0], _o[1], _o[2])
 fp = new_id()
@@ -85,9 +86,8 @@ M.append({"id": new_id(), "title": "Light", "parentId": fp,
           "shape": {"geometry": "light", "color": "#e3d9c0", "light": {"splats": {"enabled": False}, "intensity": 5},
                     "transform": {"position": P(uc + 10, ytop + 10, vc - 12), "rotation": {"x": 2.3562, "y": 0, "z": 0}, "scale": {"x": 1, "y": 1, "z": 1}}},
           "properties": {"label": {"show": False}, "visibility": {"inMenu": False}, "viewpoint": {"inFlythrough": False}, "triggers": trig_self}})
-# Opening rulers for doors and windows in the outer walls and the roof (width; height for doors and the first window
-# per wall). Interior doors stay in the IFC and the report: dozens of rulers would clutter the 3D floorplan.
-WD = {w["id"]: w for w in S["walls"]}; seen = set()
+# Opening rulers for doors and windows in the outer walls and the roof (width and height). Interior doors stay in the IFC and the report: dozens of rulers would clutter the 3D floorplan.
+WD = {w["id"]: w for w in S["walls"]}
 for o in S["openings"]:
     if not o.get("roof") and not ("wall" in o and WD[o["wall"]].get("ext")): continue
     col = "#ff6b6b" if o["kind"] == "door" else "#48dbfb"
@@ -106,10 +106,7 @@ for o in S["openings"]:
     def pt(t, y): return P(t, y, cc) if axis == "u" else P(cc, y, t)
     yb = o["bottom"] + (0.08 if o["kind"] == "door" else 0.0)
     M.append(ruler(f"{o['id']} {o['subtype']}{conf} · width", [pt(o["from"], yb), pt(o["to"], yb)], col, fp))
-    key = (o.get("wall"), o["kind"])
-    if o["kind"] == "door" or key not in seen:
-        M.append(ruler(f"{o['id']} · height", [pt(o["from"] + 0.08, o["bottom"]), pt(o["from"] + 0.08, o["top"])], col, fp))
-    seen.add(key)
+    M.append(ruler(f"{o['id']} · height", [pt(o["from"] + 0.08, o["bottom"]), pt(o["from"] + 0.08, o["top"])], col, fp))
 # Storey markers with keep-inside clip boxes and room rulers
 PAL = ["#7bc96f", "#f5a623", "#bd10e0", "#50e3c2", "#4a90d9", "#ff6b9d", "#ffd65a", "#9b59b6"]
 for i, s in enumerate(S["storeys"]):

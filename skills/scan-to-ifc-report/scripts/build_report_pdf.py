@@ -52,6 +52,7 @@ LABELS = {
     "check_opening": "{id} {subtype} ({storey}): confidence {conf}. {evidence}",
     "check_rooms_group": "Room outlines with {conf} confidence ({n} rooms): {names}. Check the walls on site.",
     "check_finish_tbc_group": "Floor finish not seen in {n} rooms: {names}. Check on site.",
+    "check_finishes_group": "Floor finishes with {conf} confidence ({n} rooms): {names}. Check on site.",
     "check_openings_group": "Doors and windows with medium confidence ({n}): {names}. Check their sizes on site.",
     "files": "Files", "ifc_file": "IFC model", "spec_file": "Building description", "pdf_file": "This report",
     "axes": "Axes", "origin": "IFC origin point", "origin_fmt": "u {u:.3f} m, v {v:.3f} m, height {y:.3f} m (scene)",
@@ -261,9 +262,10 @@ for conf in ("low", "medium"):
 tbc = [r for r in rooms if not r["covering"]]
 checks += grouped([(f"{r['name']} ({SNAME.get(r['storey'], r['storey'])})", dict(room=r["name"], storey=SNAME.get(r["storey"], r["storey"]))) for r in tbc],
                   L["check_finish_tbc"], L["check_finish_tbc_group"])
-for r in rooms:
-    if r["covering"] and (r["covering_conf"] or "low") != "high":
-        checks.append(L["check_finish"].format(room=r["name"], storey=SNAME.get(r["storey"], r["storey"]), finish=r["covering"], conf=r["covering_conf"] or "low"))
+for conf in ("low", "medium"):   # low ones name their finish; many medium ones become one line
+    rs = [r for r in rooms if r["covering"] and (r["covering_conf"] or "low") == conf]
+    single = [(f"{r['name']} ({SNAME.get(r['storey'], r['storey'])})", dict(room=r["name"], storey=SNAME.get(r["storey"], r["storey"]), finish=r["covering"], conf=conf)) for r in rs]
+    checks += [L["check_finish"].format(**a) for _, a in single] if conf == "low" else grouped(single, L["check_finish"], L["check_finishes_group"], conf=conf)
 def opening_line(o):
     ev = (o["evidence"] or "").strip(); ev = ev[:1].upper() + ev[1:]
     return L["check_opening"].format(**{**o, "evidence": ev}).strip()
