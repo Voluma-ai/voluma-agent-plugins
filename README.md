@@ -5,7 +5,9 @@ Connect your AI assistant to [Voluma](https://voluma.ai), so it can read your 3D
 This repository is a plugin marketplace with one plugin, `voluma`. It adds:
 
 - **The Voluma connector** (MCP server at `https://api.voluma.ai/mcp`). Your assistant can list and read your scenes, show you where a setting is in Studio, change the scene you have open, and upload files to a project.
-- **Skills**, step-by-step workflows the assistant follows. The first one turns a scan into an IFC model, a presentation and a report (see [Scan to IFC report](#scan-to-ifc-report)).
+- **Skills**, step-by-step workflows the assistant follows:
+  - **scenes** keeps the assistant on the connector for everything in your account, and tells you how to connect when it is not signed in yet.
+  - **scan-to-ifc-report** turns a scan into an IFC model, a presentation and a report (see [Scan to IFC report](#scan-to-ifc-report)).
 
 ## What the assistant can and cannot do
 
@@ -53,13 +55,24 @@ Skills that download or upload files (such as Scan to IFC report) run commands i
 
 ### Codex
 
+In the Codex app:
+
+1. Open **Plugins**, choose **Add a marketplace** and enter `Voluma-ai/voluma-agent-plugins`.
+2. Install the **Voluma** plugin.
+3. Open **Settings › MCP servers**, find **voluma** under *From plugins* and click **Authenticate**. Your browser opens: sign in to Voluma and click **Allow**. The browser then shows a local page saying "Authentication complete"; close it.
+4. Start a new task.
+
+Codex does not ask you to sign in on its own: do step 3 before your first question. If you skip it, the assistant may open a voluma.ai login page in its own browser instead; close that and do step 3.
+
+With the Codex CLI:
+
 ```bash
 codex plugin marketplace add Voluma-ai/voluma-agent-plugins
 codex plugin add voluma@voluma
 codex mcp login voluma
 ```
 
-The last command opens your browser to sign in to Voluma.
+The last command opens your browser to sign in to Voluma. The app and the CLI share their settings, so signing in with one also signs in the other.
 
 ### Antigravity
 
@@ -96,6 +109,7 @@ The assistant measures from the scan, so check the result: it tells you how conf
 | Problem | What to do |
 |---|---|
 | The assistant cannot find your scenes or your open Studio tab | The connector is signed in to another Voluma account (the browser was signed in as someone else). Disconnect the connector, connect again and check the account on the Voluma consent page; use **Use another account** if it is wrong. |
+| The assistant asks you to log in to voluma.ai in a browser | The connector is not signed in. Close that page and connect the connector instead (see [Install](#install) for your app), then start a new conversation. |
 | Voluma tools show up twice | You also added the Voluma server by hand (a custom connector, or `claude mcp add ...`). Remove that one. |
 | Downloads from `assets.voluma.ai` fail with 403 | The sandbox does not allow that website. Add it as described under [Claude app (Cowork)](#claude-app-cowork). |
 | The upload request gets no answer | Keep the scene open in a visible Studio tab. If Studio has been open for a long time, reload the tab and ask again. |

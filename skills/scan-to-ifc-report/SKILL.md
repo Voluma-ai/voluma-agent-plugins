@@ -12,7 +12,7 @@ Always deliver BOTH outputs, every time:
 The user reviews and saves the Studio changes; never say they are saved. Always pass `scene_id` to Voluma live tools (the user switches tabs).
 
 ## What this needs
-- The Voluma MCP server (this plugin connects it as `voluma`): `list_scenes`, `get_scene`, `get_studio_status`, `get_open_scene`, `patch_scene`, `show_control`, `request_upload`.
+- The Voluma MCP server (this plugin connects it as `voluma`): `list_scenes`, `get_scene`, `get_studio_status`, `get_open_scene`, `patch_scene`, `show_control`, `request_upload`. If these tools are missing, the connector is not signed in: tell the user how to connect it (the plugin's `scenes` skill has the steps for each app) and stop. Never use voluma.ai in a browser instead.
 - The scene open in Voluma Studio (the user's browser) for the upload and presentation steps.
 - A shell with Python 3 that can reach `assets.voluma.ai` (downloads) and the upload host in the signed address `request_upload` returns (`*.r2.cloudflarestorage.com`). If downloads fail with 403, the shell most likely only allows listed websites: tell the user to allow `assets.voluma.ai` and `de1028f560703af57f221aeee8a0ba4b.r2.cloudflarestorage.com` (in the Claude app: Settings > Capabilities > Allowed websites; on Team and Enterprise plans their admin does this), and stop.
 - A way to look at the scan for floor finishes (a browser tool on the scene's view page). Without one, ask the user for the finishes or record them as TBC.
