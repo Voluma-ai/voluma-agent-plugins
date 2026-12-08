@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "voluma",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Connects your AI assistant to your Voluma 3D scenes: list and read scenes, change the scene you have open in Voluma Studio, and upload files to a project.",
   "author": {
     "name": "Voluma",

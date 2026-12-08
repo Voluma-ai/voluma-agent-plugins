@@ -1,7 +1,7 @@
 {
   "name": "voluma",
   "displayName": "Voluma",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Connects your AI assistant to your Voluma 3D scenes: list and read scenes, change the scene you have open in Voluma Studio, and upload files to a project.",
   "author": {
     "name": "Voluma",
@@ -18,5 +18,8 @@
     "mcp"
   ],
   "privacyPolicyUrl": "https://voluma.ai/privacy",
+  "termsOfServiceUrl": "https://voluma.ai/termsofservice",
+  "supportUrl": "https://voluma.ai/contact",
+  "documentationUrl": "https://docs.voluma.ai/en/api/connect-assistant",
   "icon": ".claude-plugin/icon.png"
 }
